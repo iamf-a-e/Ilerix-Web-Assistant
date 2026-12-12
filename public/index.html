@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ilerix Chat API</title>
+<style>
+  body{margin:0;min-height:100vh;display:grid;place-items:center;background:#fdf3e3;color:#061226;font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+  main{width:min(460px,calc(100vw - 40px));background:#fffbf3;border-radius:28px;padding:34px;box-shadow:0 0 0 1px #e8d7bb,0 30px 60px -30px rgba(6,18,38,.4)}
+  h1{margin:0 0 4px;font-size:28px;letter-spacing:-.03em}
+  p{margin:0 0 22px;color:#55627a}
+  .row{display:flex;justify-content:space-between;align-items:center;padding:14px 0;border-top:1px solid #e8d7bb}
+  .pill{font-size:13px;font-weight:600;padding:5px 12px;border-radius:999px;background:#d4c5aa;color:#061226}
+  .pill.ok{background:#3da93a;color:#fff}
+  .pill.warn{background:#f97316;color:#fff}
+  small{display:block;margin-top:22px;color:#55627a}
+  a{color:#061226}
+</style>
+</head>
+<body>
+<main>
+  <h1>Ilerix Chat API</h1>
+  <p>Deployment successful. This is the Ilerix backend.</p>
+  <div class="row"><span>Backend</span><span class="pill" id="backend">Checking...</span></div>
+  <div class="row"><span>Model server address</span><span class="pill" id="config">Checking...</span></div>
+  <div class="row"><span>Model</span><span class="pill" id="model">Checking...</span></div>
+  <small>Endpoints: <a href="/api/health">/api/health</a>, <a href="/api/warm">/api/warm</a>, and POST /api/chat</small>
+</main>
+<script>
+  function set(id, text, cls){ var el=document.getElementById(id); el.textContent=text; el.className="pill "+cls; }
+  fetch("/api/health").then(function(r){return r.json()}).then(function(d){
+    set("backend","Online","ok");
+    set("config", d.model_configured ? "Configured" : "Not set", d.model_configured ? "ok" : "warn");
+  }).catch(function(){ set("backend","Not reachable","warn"); set("config","Unknown",""); });
+  fetch("/api/warm").then(function(r){return r.json()}).then(function(d){
+    set("model", d.ready ? "Ready" : "Waking up", d.ready ? "ok" : "warn");
+  }).catch(function(){ set("model","Unknown",""); });
+</script>
+</body>
+</html>
