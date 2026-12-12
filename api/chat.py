@@ -5,11 +5,47 @@ import re
 
 import requests
 from flask import Flask, jsonify, request
-from flask_cors import CORS
 
 app = Flask(__name__)
-CORS(app, origins=os.environ.get("ALLOWED_ORIGINS", "*").split(","))
 
+# ---------- CORS (manual, no flask-cors needed) ----------
+ALLOWED = [
+    o.strip().rstrip("/")
+    for o in os.environ.get("ALLOWED_ORIGINS", "*").split(",")
+    if o.strip()
+]
+
+
+def origin_allowed(origin):
+    return "*" in ALLOWED or origin in ALLOWED
+
+
+@app.before_request
+def handle_preflight():
+    if request.method == "OPTIONS":
+        return "", 204  # after_request below adds the CORS headers
+
+
+@app.after_request
+def add_cors(resp):
+    origin = request.headers.get("Origin", "")
+    if origin and origin_allowed(origin):
+        resp.headers["Access-Control-Allow-Origin"] = origin
+        resp.headers["Vary"] = "Origin"
+        resp.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+        resp.headers["Access-Control-Allow-Headers"] = "Content-Type"
+        resp.headers["Access-Control-Max-Age"] = "86400"
+    return resp
+
+
+@app.errorhandler(Exception)
+def on_error(e):
+    # Keeps CORS headers on crashes so the browser shows the real error
+    app.logger.exception(e)
+    return jsonify(error="server_error"), 500
+
+
+# ---------- Config ----------
 SPACE_URL = os.environ.get("SPACE_URL", "").rstrip("/")
 HF_TOKEN = os.environ.get("HF_TOKEN", "")
 MAX_IMAGE_BYTES = 3 * 1024 * 1024  # Vercel limits request bodies to about 4.5 MB
@@ -55,7 +91,7 @@ def transcript(history):
 
 
 def decode_image(data_url):
-    """Accepts a data URL like data:image/jpeg;base64,.... Returns (bytes, mime) or None."""
+    """Accepts a data URL like data:image/jpeg;base64,.... Returns (bytes, mime)."""
     m = re.match(r"^data:(image/[a-z+]+);base64,(.+)$", str(data_url or ""), flags=re.S)
     if not m or m.group(1) not in IMAGE_TYPES:
         raise ValueError("unsupported image")
@@ -134,6 +170,7 @@ def chat(path=""):
     except requests.exceptions.Timeout:
         return jsonify(error="timeout"), 504
     except Exception:
+        app.logger.exception("space call failed")
         return jsonify(error="model_unavailable"), 502
 
     text = re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip()
