@@ -4,7 +4,7 @@ import os
 import re
 
 import requests
-from flask import Flask, jsonify, request
+from flask import Flask, Response, jsonify, request
 from flask_cors import CORS
 
 app = Flask(__name__)
@@ -109,6 +109,57 @@ def call_space(message, image, history):
     if not result:
         raise RuntimeError("empty result")
     return str(result[0])
+
+
+STATUS_PAGE = """<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ilerix Chat API</title>
+<style>
+  body{margin:0;min-height:100vh;display:grid;place-items:center;background:#fdf3e3;color:#061226;font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+  main{width:min(460px,calc(100vw - 40px));background:#fffbf3;border-radius:28px;padding:34px;box-shadow:0 0 0 1px #e8d7bb,0 30px 60px -30px rgba(6,18,38,.4)}
+  h1{margin:0 0 4px;font-size:28px;letter-spacing:-.03em}
+  p{margin:0 0 22px;color:#55627a}
+  .row{display:flex;justify-content:space-between;align-items:center;padding:14px 0;border-top:1px solid #e8d7bb}
+  .pill{font-size:13px;font-weight:600;padding:5px 12px;border-radius:999px;background:#3da93a;color:#fff}
+  .pill.warn{background:#f97316}
+  .pill.off{background:#d4c5aa;color:#061226}
+  small{display:block;margin-top:22px;color:#55627a}
+  a{color:#061226}
+</style>
+</head>
+<body>
+<main>
+  <h1>Ilerix Chat API</h1>
+  <p>Deployment successful. The backend is running.</p>
+  <div class="row"><span>Backend</span><span class="pill">Online</span></div>
+  <div class="row"><span>Model server address</span><span class="pill __CONFIG_CLASS__">__CONFIG_TEXT__</span></div>
+  <div class="row"><span>Model</span><span class="pill off" id="model">Checking...</span></div>
+  <small>Endpoints: <a href="/api/health">/api/health</a>, <a href="/api/warm">/api/warm</a>, and POST /api/chat</small>
+</main>
+<script>
+  fetch("/api/warm").then(function(r){return r.json()}).then(function(d){
+    var el=document.getElementById("model");
+    el.textContent=d.ready?"Ready":"Waking up";
+    el.className="pill"+(d.ready?"":" warn");
+  }).catch(function(){document.getElementById("model").textContent="Unknown"});
+</script>
+</body>
+</html>"""
+
+
+@app.route("/", methods=["GET"])
+def status_page():
+    page = STATUS_PAGE.replace("__CONFIG_TEXT__", "Configured" if SPACE_URL else "Not set")
+    page = page.replace("__CONFIG_CLASS__", "" if SPACE_URL else "warn")
+    return Response(page, mimetype="text/html")
+
+
+@app.route("/favicon.ico", methods=["GET"])
+def favicon():
+    return "", 204
 
 
 @app.route("/api/health", methods=["GET"])
